@@ -116,7 +116,7 @@ export default function AgentsPage() {
         </div>
         <Button>
           <Plus className="mr-2 h-4 w-4" />
-          Add Agent
+          Create Agent
         </Button>
       </div>
 
