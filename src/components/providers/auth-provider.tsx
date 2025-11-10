@@ -1,4 +1,3 @@
-
 "use client"
 
 import type React from "react"
@@ -17,7 +16,7 @@ interface AuthContextType {
   user: User | null
   isAuthenticated: boolean
   isLoading: boolean
-  login: (sipUname: string, password: string) => Promise<void>
+  login: (token: string, user: User) => void
   logout: () => void
   hasRole: (role: string) => boolean
   hasAnyRole: (roles: string[]) => boolean
@@ -40,21 +39,13 @@ interface AuthProviderProps {
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
-  const [isMounted, setIsMounted] = useState(false)
   const router = useRouter()
   const pathname = usePathname()
 
   const publicRoutes = ["/login"]
   const isPublicRoute = publicRoutes.includes(pathname)
 
-  // First mount effect to prevent hydration issues
   useEffect(() => {
-    setIsMounted(true)
-  }, [])
-
-  useEffect(() => {
-    if (!isMounted) return
-
     const initAuth = () => {
       try {
         if (authService.isAuthenticated()) {
@@ -74,54 +65,24 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
 
     initAuth()
-  }, [pathname, isMounted])
+  }, [pathname])
 
   // Redirect logic (safely outside render!)
   useEffect(() => {
-    if (!isLoading && isMounted) {
+    if (!isLoading) {
       if (!user && !isPublicRoute) {
         router.push("/login")
       } else if (user && isPublicRoute) {
         router.push("/dashboard")
       }
     }
-  }, [user, isLoading, isPublicRoute, router, isMounted]);
+  }, [user, isLoading, isPublicRoute, router])
 
-  const login = async (sipUname: string, password: string) => {
-    try {
-      setIsLoading(true)
-      
-      // Call backend login endpoint
-      const response = await fetch('http://localhost:8000/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email: sipUname, // Backend expects 'email' field but it's actually sipUname
-          password: password
-        })
-      })
-
-      if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.message || 'Login failed')
-      }
-
-      const { access_token, user: userData } = await response.json()
-
-      // Store auth data
-      authService.setAuth(access_token, userData)
-      setUser(userData)
-
-      // Redirect to dashboard
-      router.push("/dashboard")
-    } catch (error: any) {
-      console.error("Login error:", error)
-      throw error
-    } finally {
-      setIsLoading(false)
-    }
+  const login = (token: string, userData: User) => {
+    authService.setAuth(token, userData)
+    setUser(userData)
+    const user = userData
+    router.push(user?.subscription?.isSMSSubscribed ? "/sms" : "/dashboard")
   }
 
   const logout = () => {
@@ -148,11 +109,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     hasAnyRole,
   }
 
-  // Show nothing until mounted to prevent hydration mismatch
-  if (!isMounted) {
-    return null
-  }
-
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -163,4 +119,3 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
-

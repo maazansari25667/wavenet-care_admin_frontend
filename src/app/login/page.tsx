@@ -26,15 +26,25 @@ export default function LoginPage() {
     setError("")
 
     try {
-      await login(email, password)
+      const response = await axios.post(`${process.env.NEXT_PUBLIC_BACKEND_URL}/user/login`, {
+        email,
+        password,
+      })
+
+      if (response.status === 201) {
+        const { access_token, user } = response.data
+        login(access_token, user)
+      } else {
+        setError(response.data.message || "Login failed")
+      }
     } catch (error: any) {
       console.error("Login error:", error)
-      setError(error.message || "Invalid credentials")
+      setError(error.response?.data?.message || "Invalid credentials")
     } finally {
       setIsLoading(false)
     }
   }
-
+  
   return (
     <div className="relative min-h-screen w-full flex items-center justify-center overflow-hidden">
       <AnimatedBackground />
